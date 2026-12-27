@@ -29,6 +29,46 @@ jobs:
 
           godot --version
 
+      # NEW: Install Android SDK
+      - name: Install Android SDK Packages
+        run: |
+          SDKMANAGER=$(find / -type f -name sdkmanager -print -quit 2>/dev/null || true)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: Android SDK Manager not found"
+            exit 1
+          fi
+
+          SDK_ROOT="${SDKMANAGER%%/cmdline-tools/*}"
+
+          if [ "$SDK_ROOT" = "$SDKMANAGER" ]; then
+            echo "ERROR: Cannot detect Android SDK root"
+            exit 1
+          fi
+
+          JAVAC=$(command -v javac)
+          JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$JAVAC")")")
+
+          mkdir -p "$HOME/.config/godot"
+
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "build-tools;36.1.0" \
+            "platforms;android-36" \
+            "cmdline-tools;latest" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
       - name: Extract Project
         run: |
           mkdir -p martial_arena
