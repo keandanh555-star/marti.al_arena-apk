@@ -5,23 +5,73 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     container:
       image: barichello/godot-ci:4.8
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Dependencies
+        run: |
+          apt-get update
+          apt-get install -y libfontconfig1
+
+      - name: Setup Godot
+        run: |
+          mkdir -p "$HOME/.config"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+
+          if [ "$HOME" != "/root" ]; then
+            cp -a /root/.config/godot "$HOME/.config/"
+            cp -a /root/.local/share/godot/export_templates/4.8.stable "$HOME/.local/share/godot/export_templates/"
+          fi
+
+          godot --version
+
       - name: Extract Project
         run: |
           mkdir -p martial_arena
           unzip -o martial_arena.zip -d martial_arena
+          test -f martial_arena/project.godot
 
-      - name: Setup Godot
+      - name: Create Android Export Preset
         run: |
-          mkdir -p ~/.local/share/godot/export_templates
-          mkdir -p ~/.config
-          mv /root/.config/godot ~/.config/godot
-          mv /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
+          cat > martial_arena/export_presets.cfg <<'EOF'
+          [preset.0]
+
+          name="Android Debug"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          gradle_build/gradle_build_directory=""
+          gradle_build/android_source_template=""
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="1.0"
+          package/unique_name="com.example.martialarena"
+          package/name="Martial Arena"
+          package/signed=true
+          package/app_category=2
+          EOF
 
       - name: Import Project
         run: |
@@ -36,4 +86,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: martial-arena-apk
-          path: build/*.apk
+          path: build/MartialArena.apk
